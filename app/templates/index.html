@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101214">
+  <meta name="description" content="Northstar is an institutional-style investment research, portfolio tracking, and cited RAG dashboard.">
+  <title>{{ app_name }}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', path='/styles.css') }}">
+  <script src="https://cdn.plot.ly/plotly-3.1.0.min.js" defer></script>
+  <script src="{{ url_for('static', path='/app.js') }}" defer></script>
+</head>
+<body>
+  <noscript><div class="noscript">Northstar requires JavaScript for charts and research workflows.</div></noscript>
+
+  <div id="loading-screen" class="loading-screen" aria-live="polite">
+    <strong>NORTHSTAR RESEARCH</strong>
+    <span>Loading strategy data…</span>
+  </div>
+
+  <header class="topbar">
+    <a class="brand" href="#command" aria-label="Northstar strategy overview">
+      <strong>NORTHSTAR</strong>
+      <span>INVESTMENT RESEARCH</span>
+    </a>
+    <nav class="primary-nav" aria-label="Primary navigation">
+      <a class="nav-link active" href="#command" data-section="command">Strategy Overview</a>
+      <a class="nav-link" href="#portfolio" data-section="portfolio">Portfolio</a>
+      <a class="nav-link" href="#scorecard" data-section="scorecard">Backtests</a>
+      <a class="nav-link" href="#sectors" data-section="sectors">Risk</a>
+      <a class="nav-link" href="#trades" data-section="trades">Trades</a>
+      <a class="nav-link" href="#methodology" data-section="methodology">Methodology</a>
+    </nav>
+    <div class="data-status" aria-label="Data status">
+      <span>Last updated <b id="last-updated">—</b></span>
+      <span>Market data through <b id="market-data-date">—</b></span>
+    </div>
+  </header>
+
+  <div class="marketbar">
+    <div id="ticker-tape" class="ticker-tape" aria-label="Delayed market ticker"></div>
+    <nav class="utility-nav" aria-label="Research utilities">
+      <a class="nav-link utility-link" href="#research" data-section="research">Research Agent</a>
+      <a class="nav-link utility-link" href="#news" data-section="news">News</a>
+    </nav>
+  </div>
+
+  <main class="main-canvas">
+    <section id="command" class="dashboard-section active" aria-labelledby="command-title">
+      <div class="section-heading">
+        <div>
+          <p class="section-code">STRATEGY / OVERVIEW</p>
+          <h1 id="command-title">Weekly allocation strategy</h1>
+          <p>Contribution-aware tracking and benchmark-relative performance research.</p>
+        </div>
+        <div class="heading-actions">
+          <label class="ticker-search-label">Instrument
+            <input id="ticker-search" type="search" placeholder="SPY" autocomplete="off" spellcheck="false" aria-label="Open ticker">
+          </label>
+          <span id="data-mode-badge" class="mode-badge">CONNECTING</span>
+          <button class="secondary-button" data-open-modal="transaction-modal" type="button">Record activity</button>
+          <button id="refresh-btn" class="primary-button" type="button">Refresh data</button>
+          <button id="export-btn" class="text-button" type="button">Export JSON</button>
+        </div>
+      </div>
+
+      <div id="demo-banner" class="demo-banner hidden">
+        <strong>Demo fallback active</strong>
+        <span>Unavailable feeds are replaced with explicitly labeled sample data. Demo values are never presented as a personal track record.</span>
+        <button type="button" data-dismiss="demo-banner" aria-label="Dismiss">Dismiss</button>
+      </div>
+
+      <div class="summary-strip" aria-label="Primary strategy metrics">
+        <div><span>Portfolio value</span><strong id="metric-value">—</strong><small id="metric-value-detail">Local ledger</small></div>
+        <div><span>Total return</span><strong id="metric-total-return">—</strong><small>Current mark vs. recorded cost</small></div>
+        <div><span>Annualized return</span><strong id="metric-annualized">—</strong><small>Based on available series</small></div>
+        <div><span>Maximum drawdown</span><strong id="metric-drawdown">—</strong><small>Peak-to-trough, available series</small></div>
+      </div>
+
+      <article class="research-panel performance-panel">
+        <div class="panel-head">
+          <div><span class="panel-kicker">GROWTH OF 100</span><h2>Strategy versus benchmark</h2></div>
+        </div>
+        <div id="performance-chart" class="plot chart-primary" aria-label="Strategy versus benchmark growth chart"></div>
+        <p class="chart-footnote">Mark-to-market series using current quantities. Contribution timing is not removed; reconcile performance with a brokerage-grade time-weighted return.</p>
+      </article>
+
+      <div class="analysis-grid">
+        <article class="research-panel holdings-panel">
+          <div class="panel-head">
+            <div><span class="panel-kicker">CURRENT EXPOSURE</span><h2>Holdings and contribution plan</h2></div>
+            <span id="portfolio-mode" class="source-badge">Loading</span>
+          </div>
+          <div class="inline-contribution"><span>Weekly contribution</span><strong id="metric-weekly">—</strong><span>Target alpha</span><strong id="goal-target">—</strong></div>
+          <div class="table-shell">
+            <table class="data-table positions-table">
+              <thead><tr><th>Asset</th><th>Qty</th><th>Avg cost</th><th>Last</th><th>Market value</th><th>Weight</th><th>Day</th><th>P&amp;L</th></tr></thead>
+              <tbody id="positions-body"></tbody>
+            </table>
+          </div>
+        </article>
+
+        <article class="research-panel risk-panel">
+          <div class="panel-head"><div><span class="panel-kicker">PERFORMANCE STATISTICS</span><h2>Risk and attribution</h2></div></div>
+          <dl class="risk-stat-list">
+            <div><dt>Annualized volatility</dt><dd id="stat-volatility">—</dd></div>
+            <div><dt>Maximum drawdown</dt><dd id="stat-max-drawdown">—</dd></div>
+            <div><dt>Best week</dt><dd id="stat-best-week">—</dd></div>
+            <div><dt>Worst week</dt><dd id="stat-worst-week">—</dd></div>
+            <div><dt>Positive weeks</dt><dd id="stat-positive-weeks">—</dd></div>
+            <div><dt>Alpha vs. benchmark</dt><dd id="goal-alpha">—</dd></div>
+            <div><dt>Benchmark return</dt><dd id="goal-benchmark">—</dd></div>
+            <div><dt>Objective status</dt><dd id="goal-status-pill">Measuring</dd></div>
+          </dl>
+          <p class="panel-note">Risk statistics are descriptive, use available history, and do not imply future performance.</p>
+        </article>
+      </div>
+
+      <div class="chart-grid">
+        <article class="research-panel">
+          <div class="panel-head"><div><span class="panel-kicker">52-WEEK DISTRIBUTION</span><h2>Weekly return heatmap</h2></div></div>
+          <div id="weekly-returns-chart" class="plot chart-secondary"></div>
+        </article>
+        <article class="research-panel">
+          <div class="panel-head"><div><span class="panel-kicker">PEAK-TO-TROUGH</span><h2>Drawdown history</h2></div></div>
+          <div id="drawdown-chart" class="plot chart-secondary"></div>
+        </article>
+      </div>
+
+      <div class="operations-grid">
+        <article class="research-panel">
+          <div class="panel-head"><div><span class="panel-kicker">LEDGER ACTIVITY</span><h2>Recent trades and contributions</h2></div><button class="text-button" data-open-section="trades" type="button">View all</button></div>
+          <div class="table-shell"><table class="data-table"><thead><tr><th>Date</th><th>Asset</th><th>Activity</th><th>Quantity</th><th>Price</th><th>Notional</th></tr></thead><tbody id="recent-trades-body"></tbody></table></div>
+        </article>
+        <article class="research-panel">
+          <div class="panel-head"><div><span class="panel-kicker">RULE-BASED REVIEW</span><h2>Rebalancing decisions</h2></div></div>
+          <div id="rebalance-decisions" class="decision-list"></div>
+        </article>
+      </div>
+
+      <article class="research-panel leader-panel">
+        <div class="panel-head">
+          <div><span class="panel-kicker">CROSS-SECTOR SCREEN</span><h2>Top diversified performers</h2></div>
+          <div class="segmented"><button class="active" data-leader-window="weekly">Weekly</button><button data-leader-window="daily">Daily</button></div>
+        </div>
+        <div class="table-shell"><table class="data-table"><thead><tr><th>Rank</th><th>Security</th><th>Sector</th><th>Price</th><th>1D</th><th>1W</th><th>Research status</th></tr></thead><tbody id="leaders-body"></tbody></table></div>
+      </article>
+
+      <div class="market-context-grid">
+        <article class="research-panel tradingview-panel">
+          <div class="panel-head"><div><span class="panel-kicker">TECHNICAL WORKSPACE</span><h2 id="tv-heading">SPY · TradingView</h2></div><span class="source-badge">Third-party chart</span></div>
+          <div id="tradingview-widget" class="tradingview-widget"></div>
+        </article>
+        <div class="context-stack">
+          <article class="research-panel">
+            <div class="panel-head"><div><span class="panel-kicker">DIGITAL ASSETS</span><h2>Crypto monitor</h2></div></div>
+            <div id="crypto-grid" class="crypto-grid"></div>
+            <p class="panel-note">Observation only. Crypto pricing varies by venue and can be highly volatile.</p>
+          </article>
+          <article class="research-panel">
+            <div class="panel-head"><div><span class="panel-kicker">HEADLINE MONITOR</span><h2>Market news</h2></div><button class="text-button" data-open-section="news" type="button">Full desk</button></div>
+            <div id="news-rail" class="news-rail"></div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section id="portfolio" class="dashboard-section" aria-labelledby="portfolio-title">
+      <div class="section-heading"><div><p class="section-code">STRATEGY / PORTFOLIO</p><h1 id="portfolio-title">Portfolio construction</h1><p>Exposure, contribution assumptions and long-horizon scenario analysis.</p></div><button class="primary-button" data-open-modal="transaction-modal" type="button">Add transaction</button></div>
+      <div class="portfolio-grid">
+        <article class="research-panel"><div class="panel-head"><div><span class="panel-kicker">CURRENT EXPOSURE</span><h2>Allocation</h2></div></div><div id="allocation-chart" class="plot allocation-chart"></div></article>
+        <article class="research-panel settings-panel">
+          <div class="panel-head"><div><span class="panel-kicker">PLANNING INPUTS</span><h2>Contribution assumptions</h2></div></div>
+          <form id="settings-form" class="settings-form">
+            <label><span>Weekly contribution</span><div class="input-prefix"><b>$</b><input id="setting-weekly" name="weekly_contribution" type="number" min="0" step="10" required></div></label>
+            <label><span>Target alpha vs benchmark</span><div class="input-suffix"><input id="setting-alpha" name="target_alpha_pct" type="number" min="-100" max="100" step="0.1" required><b>%</b></div></label>
+            <label><span>Illustrative annual return</span><div class="input-suffix"><input id="setting-return" name="projection_return_pct" type="number" min="-99" max="100" step="0.1" required><b>%</b></div></label>
+            <label><span>Benchmark</span><input id="setting-benchmark" name="benchmark" type="text" maxlength="15" required></label>
+            <button class="primary-button" type="submit">Save assumptions</button>
+          </form>
+          <p class="panel-note">The projection is a mathematical illustration, not a return forecast.</p>
+        </article>
+      </div>
+      <article class="research-panel projection-panel"><div class="panel-head"><div><span class="panel-kicker">CONTRIBUTION SCENARIO</span><h2>Ten-year value illustration</h2></div><span class="source-badge">Python model</span></div><div id="projection-chart" class="plot chart-primary"></div></article>
+    </section>
+
+    <section id="scorecard" class="dashboard-section" aria-labelledby="scorecard-title">
+      <div class="section-heading"><div><p class="section-code">STRATEGY / BACKTESTS</p><h1 id="scorecard-title">Performance scorecard</h1><p>Annual benchmark comparison with explicit treatment of demo and incomplete history.</p></div><span class="mode-badge">BENCHMARK · SPY</span></div>
+      <div class="scorecard-summary" id="scorecard-summary"></div>
+      <article class="research-panel"><div class="panel-head"><div><span class="panel-kicker">ANNUAL COMPARISON</span><h2>Strategy return versus benchmark</h2></div></div><div id="scorecard-chart" class="plot chart-primary"></div></article>
+      <div class="disclosure-grid">
+        <article><span>01</span><h3>Contribution effects</h3><p>Deposits are not returns. This dashboard does not claim brokerage-grade time-weighted performance.</p></article>
+        <article><span>02</span><h3>Survivorship and universe</h3><p>The curated universe is current and can introduce selection and survivorship bias in retrospective interpretation.</p></article>
+        <article><span>03</span><h3>Execution assumptions</h3><p>Taxes, spreads, slippage, liquidity constraints and order timing are not modeled.</p></article>
+        <article><span>04</span><h3>Historical limits</h3><p>Missing observations remain missing. Demo years are labeled and are not personal performance.</p></article>
+      </div>
+    </section>
+
+    <section id="sectors" class="dashboard-section" aria-labelledby="sectors-title">
+      <div class="section-heading"><div><p class="section-code">STRATEGY / RISK</p><h1 id="sectors-title">Cross-sector risk monitor</h1><p>Daily and weekly breadth across a curated liquid universe. Momentum is a screen, not a thesis.</p></div><span id="sector-source" class="source-badge">Awaiting source</span></div>
+      <article class="research-panel sector-heat-panel"><div class="panel-head"><div><span class="panel-kicker">ELEVEN-SECTOR MAP</span><h2>Performance matrix</h2></div><div class="heat-legend"><span>Lagging</span><i></i><span>Leading</span></div></div><div id="sector-heatmap" class="sector-heatmap"></div></article>
+      <div id="sector-tables" class="sector-tables"></div>
+    </section>
+
+    <section id="trades" class="dashboard-section" aria-labelledby="trades-title">
+      <div class="section-heading"><div><p class="section-code">STRATEGY / TRADES</p><h1 id="trades-title">Trade and rebalance log</h1><p>Completed activity recorded in the local ledger. Northstar does not connect to a broker or execute orders.</p></div><button class="primary-button" data-open-modal="transaction-modal" type="button">Record activity</button></div>
+      <article class="research-panel"><div class="panel-head"><div><span class="panel-kicker">LOCAL LEDGER</span><h2>Recent trades and contributions</h2></div></div><div class="table-shell"><table class="data-table"><thead><tr><th>Date</th><th>Asset</th><th>Type</th><th>Activity</th><th>Quantity</th><th>Price</th><th>Fees</th><th>Notional</th></tr></thead><tbody id="trades-body"></tbody></table></div></article>
+      <article class="research-panel"><div class="panel-head"><div><span class="panel-kicker">PROCESS RECORD</span><h2>Rebalancing decisions</h2></div></div><div id="rebalance-decisions-full" class="decision-list wide"></div></article>
+    </section>
+
+    <section id="methodology" class="dashboard-section" aria-labelledby="methodology-title">
+      <div class="section-heading"><div><p class="section-code">STRATEGY / METHODOLOGY</p><h1 id="methodology-title">Methodology and limitations</h1><p>Measurement definitions, operating assumptions and boundaries for interpretation.</p></div></div>
+      <div class="methodology-layout">
+        <article class="research-panel"><div class="panel-head"><div><span class="panel-kicker">STRATEGY ASSUMPTIONS</span><h2>Current operating inputs</h2></div></div><div id="assumption-summary" class="definition-list"></div></article>
+        <article class="research-panel"><div class="panel-head"><div><span class="panel-kicker">BACKTEST LIMITATIONS</span><h2>What this dashboard does not establish</h2></div></div><ul class="limitation-list"><li>No guarantee of beating the S&amp;P 500 or any other benchmark.</li><li>No transaction-cost, slippage, tax, borrowing, liquidity or market-impact model.</li><li>No claim that the current security universe was known throughout history.</li><li>No brokerage reconciliation or time-weighted return calculation.</li><li>No autonomous trade execution or individualized suitability determination.</li></ul></article>
+      </div>
+      <article class="research-panel methodology-table"><div class="panel-head"><div><span class="panel-kicker">METRIC DEFINITIONS</span><h2>Measurement framework</h2></div></div><table class="data-table"><tbody><tr><th>Total return</th><td>Current mark relative to the available series starting value or recorded portfolio cost, as labeled.</td></tr><tr><th>Annualized return</th><td>Geometric annualization of the available daily mark-to-market series.</td></tr><tr><th>Maximum drawdown</th><td>Worst peak-to-trough decline in the available portfolio series.</td></tr><tr><th>Alpha</th><td>Portfolio return less benchmark return over the displayed measurement window.</td></tr><tr><th>Weekly heatmap</th><td>Week-over-week change using the last available close in each ISO week.</td></tr></tbody></table></article>
+    </section>
+
+    <section id="research" class="dashboard-section" aria-labelledby="research-title">
+      <div class="section-heading"><div><p class="section-code">RESEARCH / RAG</p><h1 id="research-title">Cited research agent</h1><p>Evidence-grounded summaries across indexed headlines, portfolio data and the current leader screen.</p></div><button id="refresh-index-btn" class="secondary-button" type="button">Refresh evidence index</button></div>
+      <div class="research-layout">
+        <article class="research-panel agent-panel">
+          <div class="panel-head"><div><span class="panel-kicker">EVIDENCE-FIRST ANALYSIS</span><h2>Research workspace</h2><p id="agent-model-label">Offline mode available</p></div><span class="source-badge">Sources required</span></div>
+          <div id="agent-transcript" class="agent-transcript"><div class="agent-message system-message"><span class="message-role">NORTHSTAR</span><p>I can summarize evidence, review concentration, and model a guarded paper-allocation research plan. I do not execute trades or promise returns.</p></div></div>
+          <form id="agent-form" class="agent-composer">
+            <div class="agent-mode-row"><label><input type="radio" name="agent_mode" value="market_brief" checked><span>Market brief</span></label><label><input type="radio" name="agent_mode" value="portfolio_review"><span>Portfolio review</span></label><label><input type="radio" name="agent_mode" value="weekly_allocation"><span>Weekly paper allocation</span></label></div>
+            <div class="composer-row"><textarea id="agent-question" placeholder="What changed this week, what evidence matters, and what should I research next?" required></textarea><button class="primary-button" type="submit" aria-label="Send research question">Submit</button></div>
+            <small>Educational research only. Verify sources, prices, suitability, taxes and risk independently.</small>
+          </form>
+        </article>
+        <aside class="research-side"><article class="research-panel"><div class="panel-head"><div><span class="panel-kicker">LATEST RETRIEVAL</span><h2>Evidence ledger</h2></div></div><div id="evidence-ledger"><p class="empty-state">Ask a question to populate the evidence ledger.</p></div></article><article class="research-panel"><div class="panel-head"><div><span class="panel-kicker">RESEARCH BOUNDARIES</span><h2>Protocol</h2></div></div><ul class="limitation-list compact"><li>Retrieve and cite indexed evidence.</li><li>State uncertainty and disconfirming evidence.</li><li>Never claim to execute a trade.</li><li>Never promise returns or guaranteed alpha.</li></ul></article></aside>
+      </div>
+    </section>
+
+    <section id="news" class="dashboard-section" aria-labelledby="news-title">
+      <div class="section-heading"><div><p class="section-code">RESEARCH / NEWS</p><h1 id="news-title">Market news desk</h1><p>Current headlines for holdings and leader-screen candidates, with source provenance.</p></div><span class="source-badge">External sources</span></div>
+      <div class="news-controls"><button class="filter-chip active" data-news-filter="all">All coverage</button><button class="filter-chip" data-news-filter="portfolio">Portfolio</button><button class="filter-chip" data-news-filter="crypto">Crypto</button><span class="news-count" id="news-count">0 articles</span></div>
+      <div id="news-grid" class="news-grid"></div>
+      <article class="research-panel source-ledger-panel"><div class="panel-head"><div><span class="panel-kicker">PROVENANCE</span><h2>Dashboard source ledger</h2></div></div><div id="source-ledger" class="source-ledger"></div></article>
+    </section>
+  </main>
+
+  <footer class="app-footer"><span>Research and paper tracking only · Not investment advice or execution</span><span id="market-clock">—</span></footer>
+
+  <dialog id="transaction-modal" class="modal">
+    <form id="transaction-form" method="dialog" class="modal-card">
+      <div class="modal-head"><div><span class="panel-kicker">LOCAL PORTFOLIO LEDGER</span><h2>Record portfolio activity</h2></div><button class="modal-close" type="button" data-close-modal="transaction-modal" aria-label="Close">×</button></div>
+      <p class="modal-copy">Enter a completed transaction or contribution. Northstar does not connect to or place orders with a broker.</p>
+      <div class="form-grid">
+        <label><span>Ticker</span><input name="ticker" placeholder="AAPL" maxlength="15" required></label>
+        <label><span>Asset type</span><select name="asset_type"><option value="stock">Stock</option><option value="etf">ETF</option><option value="crypto">Crypto</option><option value="cash">Cash</option></select></label>
+        <label><span>Activity</span><select name="side"><option value="buy">Buy</option><option value="sell">Sell</option><option value="deposit">Deposit</option><option value="withdrawal">Withdrawal</option></select></label>
+        <label><span>Quantity</span><input name="quantity" type="number" min="0" step="0.00000001" required></label>
+        <label><span>Price</span><div class="input-prefix"><b>$</b><input name="price" type="number" min="0" step="0.0001" required></div></label>
+        <label><span>Fees</span><div class="input-prefix"><b>$</b><input name="fees" type="number" min="0" step="0.01" value="0"></div></label>
+        <label class="span-two"><span>Date and time</span><input name="transacted_at" type="datetime-local" required></label>
+        <label class="span-two"><span>Notes</span><textarea name="notes" maxlength="500" placeholder="Optional thesis or broker reference"></textarea></label>
+      </div>
+      <div class="modal-actions"><button class="secondary-button" type="button" data-close-modal="transaction-modal">Cancel</button><button class="primary-button" type="submit">Save to local ledger</button></div>
+    </form>
+  </dialog>
+  <div id="toast-stack" class="toast-stack" aria-live="polite"></div>
+</body>
+</html>
