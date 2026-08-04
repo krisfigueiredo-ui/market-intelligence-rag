@@ -6,7 +6,7 @@ Northstar is a polished Python market-research and portfolio-accountability dash
 
 ## Product preview
 
-The interface is designed as an institutional research terminal rather than a generic generated dashboard: restrained typography, dense information hierarchy, responsive navigation, explicit data provenance, premium loading/error states, green/red market semantics, and a clear separation between evidence, inference, and missing data.
+The interface is designed as an institutional research terminal rather than a generic generated dashboard: restrained typography, dense information hierarchy, responsive navigation, explicit data provenance, source-attributed publisher and issuer identity, premium loading/error states, green/red market semantics, and a clear separation between evidence, inference, and missing data.
 
 ![Northstar dashboard preview](docs/dashboard-preview.png)
 
@@ -24,6 +24,7 @@ The interface is designed as an institutional research terminal rather than a ge
 - Builds a yearly scorecard for portfolio return, S&P 500 return, and alpha.
 - Models weekly contributions and illustrative compounding from a user-controlled amount.
 - Loads current headlines through Finnhub when configured, with a Yahoo Finance fallback.
+- Displays domain-derived publisher and company marks with fixed-size text fallbacks, preserving readability when an external favicon is unavailable.
 - Indexes headline summaries with OpenAI embeddings or a deterministic local fallback.
 - Generates cited research briefs with the OpenAI Responses API when a key is present.
 - Keeps a useful offline mode when live feeds or an LLM key are unavailable.
@@ -56,6 +57,7 @@ The app is intentionally service-oriented:
 | Configuration | `app/config.py` | Typed environment configuration and safe defaults |
 | Persistence | `app/db.py` | SQLite schema and bounded data access |
 | Market data | `app/services/market_data.py` | Quotes, histories, sector universe, leader ranking, TTL cache |
+| Brand metadata | `app/services/branding.py` | Curated issuer domains, publisher-domain normalization, resilient logo metadata |
 | Analytics | `app/services/analytics.py` | Return math, holdings, concentration, projection calculations |
 | Portfolio | `app/services/portfolio.py` | Transaction ledger, settings, snapshot construction |
 | News | `app/services/news.py` | Finnhub/Yahoo headline normalization and deduplication |
@@ -165,6 +167,7 @@ Interactive OpenAPI documentation is available at `/docs` while the app is runni
 - SQLite data stays on the machine at `data/northstar.db` by default.
 - `.env`, the database, caches, and secrets are ignored by Git.
 - No broker credentials are requested or stored.
+- Brand marks are requested by domain from Google's public favicon endpoint; no portfolio values, article text, or credentials are included in those image requests.
 - If OpenAI is configured, the question, retrieved evidence, and a bounded portfolio snapshot are sent to the API to produce a response. Do not enter account numbers, credentials, or other sensitive identifiers.
 
 ## Deployment

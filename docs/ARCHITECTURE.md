@@ -9,7 +9,10 @@ Northstar uses a thin FastAPI composition layer around independently testable se
 3. Analytics enriches holdings with quotes and calculates cost, value, P&L, return, and concentration.
 4. The scorecard service records one bounded daily snapshot.
 5. Python creates six Plotly figure specifications, including weekly returns and drawdown history.
-6. The frontend renders data, charts, source labels, demo state, and warnings.
+6. The branding service attaches curated issuer domains and normalized publisher identity without proxying remote images.
+7. The frontend renders data, charts, source labels, fixed-size brand marks, demo state, and warnings.
+
+Brand metadata is presentation context, not analytical evidence. The Python service generates HTTPS favicon URLs from sanitized domains; the browser displays adjacent text labels and deterministic monogram fallbacks, so a missing or generic icon never hides an issuer or publisher identity.
 
 ## Live-data posture
 

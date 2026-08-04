@@ -7,6 +7,7 @@ from typing import Any
 import httpx
 
 from app.demo_data import demo_news
+from app.services.branding import enrich_article_brand
 
 
 class NewsService:
@@ -28,16 +29,18 @@ class NewsService:
         if not articles:
             articles.extend(self._from_yfinance(clean))
         if not articles and self.allow_demo_fallback:
-            return demo_news()[:limit]
+            return [enrich_article_brand(article) for article in demo_news()[:limit]]
         deduped: dict[str, dict[str, object]] = {}
         for article in articles:
-            key = str(article.get("url") or article.get("id"))
+            url = str(article.get("url") or "").strip()
+            key = url if url and url != "#" else str(article.get("id") or article.get("title"))
             deduped[key] = article
-        return sorted(
+        ranked = sorted(
             deduped.values(),
             key=lambda row: str(row.get("published_at", "")),
             reverse=True,
         )[:limit]
+        return [enrich_article_brand(article) for article in ranked]
 
     def _from_finnhub(self, tickers: list[str]) -> list[dict[str, object]]:
         now = datetime.now(UTC)

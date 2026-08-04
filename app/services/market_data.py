@@ -10,6 +10,7 @@ import pandas as pd
 
 from app.demo_data import DEMO_QUOTES, DEMO_SECTOR_LEADERS, demo_history
 from app.services.analytics import diversified_leaders, safe_pct_change
+from app.services.branding import company_brand
 
 SECTOR_UNIVERSE: dict[str, list[tuple[str, str]]] = {
     "Technology": [
@@ -101,6 +102,8 @@ class Quote:
     previous_close: float
     as_of: str
     source: str
+    domain: str = ""
+    logo_url: str = ""
     is_demo: bool = False
 
 
@@ -184,6 +187,7 @@ class MarketDataService:
                     previous_close=round(float(series.iloc[-2]), 4),
                     as_of=datetime.now(UTC).isoformat(),
                     source="Yahoo Finance via yfinance",
+                    **company_brand(ticker),
                 )
                 result[ticker] = asdict(quote)
             if result:
@@ -208,6 +212,7 @@ class MarketDataService:
                 previous_close=round(previous_close, 4),
                 as_of=datetime.now(UTC).isoformat(),
                 source="Northstar demo fallback",
+                **company_brand(ticker),
                 is_demo=True,
             )
         )
@@ -284,6 +289,7 @@ class MarketDataService:
                         ),
                         "source": "Yahoo Finance via yfinance",
                         "is_demo": False,
+                        **company_brand(ticker),
                     }
                 )
             if rows:
@@ -317,6 +323,7 @@ class MarketDataService:
                 "weekly_return_pct": weekly,
                 "source": "Northstar demo fallback",
                 "is_demo": True,
+                **company_brand(ticker),
             }
             for sector, ticker, name, daily, weekly in DEMO_SECTOR_LEADERS
         ]

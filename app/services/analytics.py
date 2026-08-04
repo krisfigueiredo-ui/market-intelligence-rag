@@ -167,6 +167,8 @@ def enrich_holdings(
                 "unrealized_pl": round(market_value - cost_basis, 2),
                 "return_pct": round(safe_pct_change(market_value, cost_basis), 2),
                 "day_change_pct": round(float(quote.get("change_pct", 0)), 2),
+                "domain": str(quote.get("domain", "")),
+                "logo_url": str(quote.get("logo_url", "")),
             }
         )
     for row in enriched:

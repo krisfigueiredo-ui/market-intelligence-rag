@@ -19,6 +19,70 @@ function escapeHtml(value) {
     .replaceAll("'", "&#039;");
 }
 
+function safeHttpsUrl(value) {
+  const raw = String(value || "").trim();
+  if (!raw || raw === "#") return "";
+  try {
+    const parsed = new URL(raw);
+    return parsed.protocol === "https:" ? parsed.href : "";
+  } catch (_) {
+    return "";
+  }
+}
+
+function articleLinkAttributes(value) {
+  const href = safeHttpsUrl(value);
+  return href
+    ? `href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer"`
+    : 'href="#news"';
+}
+
+function logoInitials(value) {
+  const clean = String(value || "")
+    .replace("-USD", "")
+    .replace(/[^a-zA-Z0-9]+/g, " ")
+    .trim();
+  if (!clean) return "?";
+  const words = clean.split(/\s+/);
+  return (words.length > 1 ? words.slice(0, 2).map((word) => word[0]).join("") : clean.slice(0, 3)).toUpperCase();
+}
+
+function entityLogo(label, logoUrl, variant = "table") {
+  const safeUrl = safeHttpsUrl(logoUrl);
+  return `
+    <span class="entity-logo entity-logo-${escapeHtml(variant)}" aria-hidden="true">
+      <span class="entity-logo-fallback">${escapeHtml(logoInitials(label))}</span>
+      ${safeUrl ? `<img data-logo src="${escapeHtml(safeUrl)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">` : ""}
+    </span>`;
+}
+
+function companyLogo(row, variant = "table") {
+  return entityLogo(row.ticker || row.name, row.logo_url, variant);
+}
+
+function publisherLogo(article, variant = "publisher") {
+  return entityLogo(article.source, article.publisher_logo_url, variant);
+}
+
+function hydrateBrandImages(root = document) {
+  $$('img[data-logo]', root).forEach((image) => {
+    const mark = image.closest(".entity-logo");
+    if (!mark || image.dataset.logoBound === "true") return;
+    image.dataset.logoBound = "true";
+    const settle = () => mark.classList.toggle("logo-loaded", image.naturalWidth > 0);
+    if (image.complete) settle();
+    else {
+      image.addEventListener("load", settle, { once: true });
+      image.addEventListener("error", settle, { once: true });
+    }
+  });
+}
+
+function articleCompanyBrands(article) {
+  if (Array.isArray(article.company_brands) && article.company_brands.length) return article.company_brands;
+  return (article.tickers || []).map((ticker) => ({ ticker, logo_url: "", domain: "" }));
+}
+
 function formatCurrency(value, compact = false) {
   const number = Number(value || 0);
   return new Intl.NumberFormat("en-US", {
@@ -100,11 +164,13 @@ function renderPlot(elementId, spec) {
 function renderTickerTape(quotes) {
   const items = quotes.map((quote) => `
     <div class="ticker-item" title="${escapeHtml(quote.source)}">
+      ${companyLogo(quote, "ticker")}
       <b>${escapeHtml(quote.ticker.replace("-USD", ""))}</b>
       <span>${formatPrice(quote.price)}</span>
       <em class="${signClass(quote.change_pct)}">${formatPct(quote.change_pct)}</em>
     </div>`).join("");
   $("#ticker-tape").innerHTML = `${items}${items}<span class="ticker-source">DELAYED / INDICATIVE</span>`;
+  hydrateBrandImages($("#ticker-tape"));
 }
 
 function renderMode(payload) {
@@ -163,24 +229,25 @@ function renderLeaders() {
   $("#leaders-body").innerHTML = rows.map((row, index) => `
     <tr data-ticker="${escapeHtml(row.ticker)}">
       <td class="rank">${String(index + 1).padStart(2, "0")}</td>
-      <td><div class="security-cell"><span class="ticker-badge">${escapeHtml(row.ticker.slice(0, 4))}</span><div><strong>${escapeHtml(row.ticker)}</strong><small>${escapeHtml(row.name)}</small></div></div></td>
+      <td><div class="security-cell">${companyLogo(row)}<div><strong>${escapeHtml(row.ticker)}</strong><small>${escapeHtml(row.name)}</small></div></div></td>
       <td>${escapeHtml(row.sector)}</td>
       <td class="mono">${formatPrice(row.price)}</td>
       <td class="return-cell ${signClass(row.daily_return_pct)}">${formatPct(row.daily_return_pct)}</td>
       <td class="return-cell ${signClass(row.weekly_return_pct)}">${formatPct(row.weekly_return_pct)}</td>
       <td><span class="research-tag">SCREEN → DILIGENCE</span></td>
     </tr>`).join("");
+  hydrateBrandImages($("#leaders-body"));
   $$("#leaders-body tr").forEach((row) => row.addEventListener("dblclick", () => loadTradingView(row.dataset.ticker)));
 }
 
 function renderCrypto(rows) {
-  const symbols = { "BTC-USD": "₿", "ETH-USD": "Ξ", "SOL-USD": "S" };
   $("#crypto-grid").innerHTML = rows.map((row) => `
     <button class="crypto-card" data-tv-ticker="${escapeHtml(row.ticker)}" type="button">
-      <span class="crypto-icon">${symbols[row.ticker] || "¤"}</span>
+      ${companyLogo(row, "crypto")}
       <span><span>${escapeHtml(row.name || row.ticker)}</span><strong>${formatPrice(row.price)}</strong></span>
       <span class="crypto-change ${signClass(row.change_pct)}">${formatPct(row.change_pct)}</span>
     </button>`).join("");
+  hydrateBrandImages($("#crypto-grid"));
   $$(`[data-tv-ticker]`).forEach((button) => button.addEventListener("click", () => {
     loadTradingView(button.dataset.tvTicker);
     setSection("command");
@@ -206,15 +273,16 @@ function renderSectors(payload) {
     <article class="sector-card">
       <div class="sector-card-head"><h3>${escapeHtml(sector)}</h3><span>TOP ${rows.length} · 1 WEEK</span></div>
       <table class="data-table"><tbody>${rows.map((row, index) => `
-        <tr><td class="rank">${index + 1}</td><td><div class="security-cell"><span class="ticker-badge">${escapeHtml(row.ticker.slice(0, 4))}</span><div><strong>${escapeHtml(row.ticker)}</strong><small>${escapeHtml(row.name)}</small></div></div></td><td class="mono">${formatPrice(row.price)}</td><td class="return-cell ${signClass(row.weekly_return_pct)}">${formatPct(row.weekly_return_pct)}</td></tr>`).join("")}</tbody></table>
+        <tr><td class="rank">${index + 1}</td><td><div class="security-cell">${companyLogo(row)}<div><strong>${escapeHtml(row.ticker)}</strong><small>${escapeHtml(row.name)}</small></div></div></td><td class="mono">${formatPrice(row.price)}</td><td class="return-cell ${signClass(row.weekly_return_pct)}">${formatPct(row.weekly_return_pct)}</td></tr>`).join("")}</tbody></table>
     </article>`).join("");
+  hydrateBrandImages($("#sector-tables"));
 }
 
 function renderPortfolio(portfolio) {
   $("#portfolio-mode").textContent = portfolio.is_demo ? "DEMO PORTFOLIO" : "LOCAL LEDGER";
   $("#positions-body").innerHTML = portfolio.positions.map((row) => `
     <tr>
-      <td><div class="security-cell"><span class="ticker-badge">${escapeHtml(row.ticker.slice(0, 4))}</span><div><strong>${escapeHtml(row.ticker)}</strong><small>${escapeHtml(row.asset_type)}</small></div></div></td>
+      <td><div class="security-cell">${companyLogo(row)}<div><strong>${escapeHtml(row.ticker)}</strong><small>${escapeHtml(row.asset_type)}</small></div></div></td>
       <td class="mono">${Number(row.quantity).toLocaleString("en-US", { maximumFractionDigits: 8 })}</td>
       <td class="mono">${formatPrice(row.average_cost)}</td>
       <td class="mono">${formatPrice(row.price)}</td>
@@ -223,6 +291,7 @@ function renderPortfolio(portfolio) {
       <td class="return-cell ${signClass(row.day_change_pct)}">${formatPct(row.day_change_pct)}</td>
       <td class="return-cell ${signClass(row.unrealized_pl)}">${row.unrealized_pl >= 0 ? "+" : ""}${formatCurrency(row.unrealized_pl)}<br><small>${formatPct(row.return_pct)}</small></td>
     </tr>`).join("") || `<tr><td colspan="8"><p class="empty-state">No positions recorded yet. Add a transaction to begin tracking.</p></td></tr>`;
+  hydrateBrandImages($("#positions-body"));
   const settings = portfolio.settings;
   $("#setting-weekly").value = settings.weekly_contribution;
   $("#setting-alpha").value = settings.target_alpha_pct;
@@ -310,18 +379,31 @@ function renderNews(articles, positions = []) {
     return article.tickers.some((ticker) => portfolioTickers.has(ticker));
   });
   $("#news-count").textContent = `${filtered.length} article${filtered.length === 1 ? "" : "s"}`;
-  $("#news-grid").innerHTML = filtered.map((article) => `
-    <a class="news-card" href="${escapeHtml(article.url || "#")}" target="_blank" rel="noopener noreferrer">
-      <div class="news-card-top"><span>${escapeHtml(article.source)}</span><time>${relativeTime(article.published_at)}</time></div>
+  $("#news-grid").innerHTML = filtered.map((article) => {
+    const brands = articleCompanyBrands(article);
+    const domainLabel = article.publisher_domain || (String(article.source).includes("Northstar") ? "first-party demo feed" : "publisher supplied by feed");
+    return `
+    <a class="news-card" ${articleLinkAttributes(article.url)}>
+      <div class="news-card-top">
+        <span class="news-source-lockup">${publisherLogo(article)}<span class="news-source-copy"><strong>${escapeHtml(article.source)}</strong><small>${escapeHtml(domainLabel)}</small></span></span>
+        <time>${relativeTime(article.published_at)}</time>
+      </div>
       <h3>${escapeHtml(article.title)}</h3>
       <p>${escapeHtml(article.summary || "No publisher summary available. Open the source to review the full article.")}</p>
-      <div class="news-tags">${article.tickers.map((ticker) => `<span>${escapeHtml(ticker)}</span>`).join("")}</div>
-    </a>`).join("") || `<p class="empty-state">No articles match this filter.</p>`;
-  $("#news-rail").innerHTML = articles.slice(0, 5).map((article) => `
-    <a class="news-rail-item" href="${escapeHtml(article.url || "#")}" target="_blank" rel="noopener noreferrer">
-      <div class="news-meta"><span>${escapeHtml(article.source)}</span><time>${relativeTime(article.published_at)}</time></div>
+      <div class="news-tags"><span class="coverage-label">REFERENCED</span>${brands.map((brand) => `<span class="company-tag">${companyLogo(brand, "tag")}<b>${escapeHtml(brand.ticker)}</b></span>`).join("")}</div>
+    </a>`;
+  }).join("") || `<p class="empty-state">No articles match this filter.</p>`;
+  $("#news-rail").innerHTML = articles.slice(0, 5).map((article) => {
+    const brands = articleCompanyBrands(article);
+    return `
+    <a class="news-rail-item" ${articleLinkAttributes(article.url)}>
+      <div class="news-meta"><span class="rail-source">${publisherLogo(article, "rail")}<b>${escapeHtml(article.source)}</b></span><time>${relativeTime(article.published_at)}</time></div>
       <h3>${escapeHtml(article.title)}</h3><p>${escapeHtml(article.summary || "Open source for details.")}</p>
-    </a>`).join("");
+      <span class="rail-coverage">${brands.slice(0, 4).map((brand) => `${companyLogo(brand, "micro")}<b>${escapeHtml(brand.ticker)}</b>`).join("")}</span>
+    </a>`;
+  }).join("");
+  hydrateBrandImages($("#news-grid"));
+  hydrateBrandImages($("#news-rail"));
 }
 
 function renderSources(sources) {
