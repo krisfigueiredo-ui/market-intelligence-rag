@@ -24,7 +24,7 @@ The interface is designed as an institutional research terminal rather than a ge
 - Builds a yearly scorecard for portfolio return, S&P 500 return, and alpha.
 - Models weekly contributions and illustrative compounding from a user-controlled amount.
 - Loads current headlines through Finnhub when configured, with a Yahoo Finance fallback.
-- Displays domain-derived publisher and company marks with fixed-size text fallbacks, preserving readability when an external favicon is unavailable.
+- Displays domain-derived publisher and security-identity marks with fixed-size text fallbacks, distinguishing issuer, ETF-sponsor, and crypto-network context without obscuring the ticker label.
 - Indexes headline summaries with OpenAI embeddings or a deterministic local fallback.
 - Generates cited research briefs with the OpenAI Responses API when a key is present.
 - Keeps a useful offline mode when live feeds or an LLM key are unavailable.

@@ -16,6 +16,7 @@ def test_company_brand_uses_curated_official_domain() -> None:
     assert brand["domain"] == "apple.com"
     assert "domain=apple.com" in brand["logo_url"]
     assert "sz=128" in brand["logo_url"]
+    assert company_brand("GOOGL")["domain"] == "abc.xyz"
 
 
 def test_unknown_company_brand_keeps_fallback_fields_empty() -> None:

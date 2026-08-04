@@ -42,3 +42,27 @@ def test_placeholder_urls_dedupe_by_article_identity(monkeypatch) -> None:
     articles = service.get_news(["AAPL", "MSFT"])
 
     assert [article["id"] for article in articles] == ["one", "two"]
+
+
+def test_duplicate_story_merges_all_covered_tickers(monkeypatch) -> None:
+    service = NewsService(allow_demo_fallback=False)
+    shared = {
+        "title": "Shared story",
+        "source": "Reuters",
+        "url": "https://www.reuters.com/markets/shared-story",
+        "published_at": "2026-08-03T12:00:00+00:00",
+    }
+    monkeypatch.setattr(
+        service,
+        "_from_yfinance",
+        lambda _tickers: [
+            {**shared, "id": "apple-copy", "tickers": ["AAPL"]},
+            {**shared, "id": "microsoft-copy", "tickers": ["MSFT"]},
+        ],
+    )
+
+    articles = service.get_news(["AAPL", "MSFT"])
+
+    assert len(articles) == 1
+    assert articles[0]["tickers"] == ["AAPL", "MSFT"]
+    assert [brand["ticker"] for brand in articles[0]["company_brands"]] == ["AAPL", "MSFT"]

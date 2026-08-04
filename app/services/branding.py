@@ -15,8 +15,8 @@ TICKER_DOMAINS: dict[str, str] = {
     "AVGO": "broadcom.com",
     "ORCL": "oracle.com",
     "META": "meta.com",
-    "GOOGL": "google.com",
-    "GOOG": "google.com",
+    "GOOGL": "abc.xyz",
+    "GOOG": "abc.xyz",
     "NFLX": "netflix.com",
     "TMUS": "t-mobile.com",
     "DIS": "thewaltdisneycompany.com",
@@ -93,6 +93,15 @@ PUBLISHER_DOMAINS: dict[str, str] = {
     "zacks": "zacks.com",
     "fortune": "fortune.com",
     "forbes": "forbes.com",
+    "morningstar": "morningstar.com",
+    "investor's business daily": "investors.com",
+    "the street": "thestreet.com",
+    "thestreet": "thestreet.com",
+    "tipranks": "tipranks.com",
+    "mt newswires": "mtnewswires.com",
+    "pr newswire": "prnewswire.com",
+    "globenewswire": "globenewswire.com",
+    "simply wall st": "simplywall.st",
 }
 
 

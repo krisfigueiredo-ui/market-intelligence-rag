@@ -34,7 +34,20 @@ class NewsService:
         for article in articles:
             url = str(article.get("url") or "").strip()
             key = url if url and url != "#" else str(article.get("id") or article.get("title"))
-            deduped[key] = article
+            raw_tickers = article.get("tickers") or []
+            incoming_tickers = (
+                [str(ticker).strip().upper() for ticker in raw_tickers if str(ticker).strip()]
+                if isinstance(raw_tickers, (list, tuple))
+                else []
+            )
+            if key not in deduped:
+                deduped[key] = {**article, "tickers": list(dict.fromkeys(incoming_tickers))}
+                continue
+            existing = deduped[key]
+            existing_tickers = existing.get("tickers") or []
+            existing["tickers"] = list(
+                dict.fromkeys([*(str(ticker) for ticker in existing_tickers), *incoming_tickers])
+            )
         ranked = sorted(
             deduped.values(),
             key=lambda row: str(row.get("published_at", "")),

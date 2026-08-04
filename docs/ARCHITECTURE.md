@@ -12,7 +12,7 @@ Northstar uses a thin FastAPI composition layer around independently testable se
 6. The branding service attaches curated issuer domains and normalized publisher identity without proxying remote images.
 7. The frontend renders data, charts, source labels, fixed-size brand marks, demo state, and warnings.
 
-Brand metadata is presentation context, not analytical evidence. The Python service generates HTTPS favicon URLs from sanitized domains; the browser displays adjacent text labels and deterministic monogram fallbacks, so a missing or generic icon never hides an issuer or publisher identity.
+Brand metadata is presentation context, not analytical evidence. The Python service generates HTTPS favicon URLs from sanitized domains; the browser displays adjacent text labels and deterministic monogram fallbacks, so a missing or generic icon never hides an issuer, ETF sponsor, crypto network, or publisher identity.
 
 ## Live-data posture
 
